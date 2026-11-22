@@ -1,0 +1,34 @@
+
+FROM python:3.13-slim-trixie AS builder
+
+WORKDIR /app
+
+# Match the Python path expected by Distroless.
+RUN ln -s /usr/local/bin/python /usr/bin/python && \
+    /usr/bin/python -m venv /venv
+
+COPY Pipfile Pipfile.lock ./
+
+# Export locked production dependencies and install them directly
+# into our virtual environment.
+RUN pip install --no-cache-dir pipenv && \
+    pipenv requirements > /tmp/requirements.txt && \
+    /venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Verify that the dependencies are actually in this venv.
+RUN /venv/bin/python -c "import gunicorn, gevent; print('Dependencies OK')"
+
+FROM gcr.io/distroless/python3-debian13:nonroot
+
+WORKDIR /app
+
+COPY --from=builder /venv /venv
+COPY httpbin ./httpbin
+
+ENV PATH="/venv/bin:${PATH}"
+ENV PYTHONPATH="/app"
+
+EXPOSE 8080
+
+ENTRYPOINT ["/venv/bin/python3", "-m", "gunicorn"]
+CMD ["-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
