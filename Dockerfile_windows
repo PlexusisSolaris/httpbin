@@ -25,9 +25,6 @@ COPY --from=builder C:/Python/Scripts/waitress-serve.exe C:/Python/Scripts/waitr
 # Copy application
 COPY httpbin C:/app/httpbin
 
-# Allow the non-administrator user to read the application
-RUN icacls C:\app /grant "ContainerUser:(OI)(CI)RX" /T
-
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
