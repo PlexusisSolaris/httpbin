@@ -4,16 +4,18 @@ WORKDIR /app
 
 COPY Pipfile Pipfile.lock ./
 
-RUN pip install --no-cache-dir pipenv && pipenv install --deploy --system
+RUN pip install --no-cache-dir pipenv \
+    && pipenv requirements > requirements.txt \
+    && pip install --no-cache-dir --target=/deps -r requirements.txt
 
-FROM python:3.15.2-slim-trixie
+COPY httpbin ./httpbin
+
+FROM python:3.15.2-slim-trixie AS runtime
 
 WORKDIR /app
 
-COPY --from=builder /usr/local/lib/python3.15/site-packages /usr/local/lib/python3.15/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
-
-COPY httpbin httpbin
+COPY --from=builder /deps /deps
+COPY --from=builder /app/httpbin /app/httpbin
 
 RUN groupadd --gid 1000 httpbin && \
     useradd --uid 1000 --gid httpbin --no-create-home --shell /usr/sbin/nologin httpbin && \
@@ -21,8 +23,9 @@ RUN groupadd --gid 1000 httpbin && \
 
 USER httpbin
 
-ENV HOME=/tmp
+ENV PYTHONPATH="/deps:/app"
+ENV HOME="/tmp"
 
 EXPOSE 8080
 
-CMD ["gunicorn", "--no-control-socket","-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
+CMD ["python", "-m", "gunicorn", "--no-control-socket", "-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
