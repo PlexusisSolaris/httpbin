@@ -29,3 +29,5 @@ See http://httpbin.org for more information.
 ## Build Status
 
 [![Build Status](https://travis-ci.org/requests/httpbin.svg?branch=master)](https://travis-ci.org/requests/httpbin)
+
+trivy image httpbin:alpine -f table -o scan_alpine.trivy --debug --skip-files "**/*.spdx.json" --skip-files "**/*.cdx.json"

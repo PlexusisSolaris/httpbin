@@ -31,4 +31,4 @@ ENV PYTHONPATH="/app"
 EXPOSE 8080
 
 ENTRYPOINT ["/venv/bin/python3", "-m", "gunicorn"]
-CMD ["-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
+CMD ["--no-control-socket", "-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
