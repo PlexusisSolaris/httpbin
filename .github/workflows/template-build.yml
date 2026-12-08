@@ -69,6 +69,25 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           file: ${{ inputs.working_directory }}/${{ inputs.dockerfile }}
 
+      - name: Diagnose Windows Docker environment
+        if: ${{ startsWith(inputs.pool, 'windows-') }}
+        shell: pwsh
+        run: |
+          Write-Host "=== Docker CLI ==="
+          Get-Command docker -ErrorAction SilentlyContinue
+          docker --version
+
+          Write-Host "=== Docker daemon ==="
+          docker version
+          docker info
+
+          Write-Host "=== Docker service ==="
+          Get-Service *docker* -ErrorAction SilentlyContinue
+
+          Write-Host "=== Docker named pipe ==="
+          [System.IO.Directory]::GetFiles("\\.\pipe\") |
+            Where-Object { $_ -match "docker" }
+
       - name: Build and push Windows Docker image
         if: ${{ startsWith(inputs.pool, 'windows-') }}
         shell: pwsh
