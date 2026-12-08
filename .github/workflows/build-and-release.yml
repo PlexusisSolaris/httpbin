@@ -44,6 +44,13 @@ jobs:
   call-build-workflow:
     needs: lint-and-test
     name: Call Build Workflow
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+      security-events: write
+      artifact-metadata: write
     uses: ./.github/workflows/template-build.yml
     with:
       image_name: "${{ github.repository }}-system-alpine"
