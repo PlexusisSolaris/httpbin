@@ -88,6 +88,7 @@ jobs:
           [System.IO.Directory]::GetFiles("\\.\pipe\") |
             Where-Object { $_ -match "docker" }
 
+
       - name: Build and push Windows Docker image
         if: ${{ startsWith(inputs.pool, 'windows-') }}
         shell: pwsh
@@ -98,11 +99,47 @@ jobs:
           TAGS: ${{ steps.meta.outputs.tags }}
           LABELS: ${{ steps.meta.outputs.labels }}
         run: |
-          $tags = $env:TAGS -split "`r?`n" |
+          # Explicitly use the default Docker context.
+          $dockerContext = "default"
+
+          Write-Host "=== Docker environment ==="
+          Write-Host "DOCKER_HOST: $env:DOCKER_HOST"
+          Write-Host "DOCKER_CONTEXT: $env:DOCKER_CONTEXT"
+
+          # Wait for Docker Engine to become available.
+          $dockerReady = $false
+
+          for ($i = 1; $i -le 30; $i++) {
+            & docker --context $dockerContext info *> $null
+
+            if ($LASTEXITCODE -eq 0) {
+              $dockerReady = $true
+              break
+            }
+
+            Write-Host "Docker daemon unavailable. Attempt $i/30..."
+            Start-Sleep -Seconds 2
+          }
+
+          if (-not $dockerReady) {
+            Write-Host "=== Docker service ==="
+            Get-Service docker -ErrorAction SilentlyContinue
+
+            Write-Host "=== Docker context ==="
+            docker context inspect $dockerContext
+
+            throw "Docker Engine did not become available."
+          }
+
+          Write-Host "=== Docker daemon ready ==="
+          docker --context $dockerContext info
+
+          # Parse image tags and labels.
+          $tags = $env:TAGS -split "`r?\n" |
             ForEach-Object { $_.Trim() } |
             Where-Object { $_ }
 
-          $labels = $env:LABELS -split "`r?`n" |
+          $labels = $env:LABELS -split "`r?\n" |
             ForEach-Object { $_.Trim() } |
             Where-Object { $_ }
 
@@ -112,6 +149,7 @@ jobs:
 
           $primaryTag = $tags[0]
 
+          # Build Docker arguments.
           $buildArgs = @(
             "build",
             "--file", $env:DOCKERFILE,
@@ -124,27 +162,34 @@ jobs:
 
           $buildArgs += $env:BUILD_CONTEXT
 
-          Write-Host "Building $primaryTag using the legacy Docker builder"
+          Write-Host "=== Building Windows image ==="
+          Write-Host "Image: $primaryTag"
+          Write-Host "Dockerfile: $env:DOCKERFILE"
+          Write-Host "Context: $env:BUILD_CONTEXT"
 
-          & docker @buildArgs
+          & docker --context $dockerContext @buildArgs
 
           if ($LASTEXITCODE -ne 0) {
             throw "Docker build failed with exit code $LASTEXITCODE"
           }
 
+          # Push all generated tags.
           foreach ($tag in $tags) {
             if ($tag -ne $primaryTag) {
-              & docker tag $primaryTag $tag
+              & docker --context $dockerContext tag $primaryTag $tag
+
               if ($LASTEXITCODE -ne 0) {
                 throw "Docker tag failed: $tag"
               }
             }
 
-            & docker push $tag
+            & docker --context $dockerContext push $tag
+
             if ($LASTEXITCODE -ne 0) {
               throw "Docker push failed: $tag"
             }
           }
+
 
       - name: Generate SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
