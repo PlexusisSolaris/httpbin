@@ -45,12 +45,26 @@ jobs:
         run: pipenv run pytest test_httpbin.py
         continue-on-error: true
 
-      - name: Run bandit security scan
-        uses: mdegis/bandit-action@v1.0
+      - name: Run Bandit security scan
+        continue-on-error: true
+        run: |
+          pipenv run bandit -r ./httpbin \
+            -f sarif \
+            -o bandit-results.sarif \
+            --exit-zero
+
+      - name: Upload Bandit results to Code Scanning
+        uses: github/codeql-action/upload-sarif@v4
         with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          path: "./httpbin"
-          exit_zero: true
+          sarif_file: ${{ github.workspace }}/bandit-results.sarif
+          category: bandit-httpbin
+
+      - name: Upload Bandit report as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-results
+          path: bandit-results.sarif
+          if-no-files-found: warn
 
       - name: Run pip-audit security scan
         run: pipenv run pip-audit

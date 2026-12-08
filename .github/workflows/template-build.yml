@@ -94,6 +94,7 @@ jobs:
         with:
           name: trivy-sbom-report-${{ inputs.image_name }}
           path: '${{ github.workspace }}/dependency-results.sbom.json'
+          if-no-files-found: warn
 
       - name: Generate TABLE for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
@@ -109,3 +110,4 @@ jobs:
         with:
           name: trivy-table-report-${{ inputs.image_name }}
           path: '${{ github.workspace }}/table-results.txt'
+          if-no-files-found: warn
