@@ -77,6 +77,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: 'trivy-results.sarif'
+          category: 'Security Scan ${{ inputs.image_name }}'
 
       - name: Generate SBOM for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
@@ -91,5 +92,20 @@ jobs:
       - name: Upload trivy report as a Github artifact
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-sbom-report
-          path: '${{ github.workspace }}/dependency-results.sbom.json'      
+          name: trivy-sbom-report-${{ inputs.image_name }}
+          path: '${{ github.workspace }}/dependency-results.sbom.json'
+
+      - name: Generate TABLE for GitHub
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: '${{ steps.meta.outputs.tags }}'
+          format: 'table'
+          output: 'table-results.txt'
+          skip-setup-trivy: 'true'
+
+      - name: Upload table report as a Github artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-table-report-${{ inputs.image_name }}
+          path: '${{ github.workspace }}/table-results.txt'
