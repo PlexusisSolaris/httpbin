@@ -1,0 +1,18 @@
+
+services:
+  # System-installed dependencies
+  system-windows:
+    image: httpbin:system-windows
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_windows
+    ports:
+      - "8100:8080"
+
+  venv-windows:
+    image: httpbin:venv-windows
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_windows
+    ports:
+      - "8101:8080"

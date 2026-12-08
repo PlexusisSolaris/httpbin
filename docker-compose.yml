@@ -49,14 +49,6 @@ services:
     ports:
       - "8086:8080"
 
-  system-python:
-    image: httpbin:system-python
-    build:
-      context: .
-      dockerfile: dockerfiles/system/Dockerfile_python
-    ports:
-      - "8087:8080"
-
   system-trixie:
     image: httpbin:system-trixie
     build:
@@ -121,14 +113,6 @@ services:
       dockerfile: dockerfiles/venv/Dockerfile_hardened_python
     ports:
       - "8095:8080"
-
-  venv-python:
-    image: httpbin:venv-python
-    build:
-      context: .
-      dockerfile: dockerfiles/venv/Dockerfile_python
-    ports:
-      - "8096:8080"
 
   venv-trixie:
     image: httpbin:venv-trixie
