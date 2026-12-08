@@ -39,9 +39,8 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
+        if: ${{ !startsWith(inputs.pool, 'windows-') }}
         uses: docker/setup-buildx-action@v4
-        with:
-          driver: ${{ startsWith(inputs.pool, 'windows-') && 'docker' || 'docker-container' }}
 
       - name: Log in to the Container registry
         uses: docker/login-action@v4
@@ -58,17 +57,75 @@ jobs:
           tags: |
             type=raw,value=${{ github.ref_name }}${{ github.run_number }}
 
-      - name: Build and push Docker image
-        id: push
+      - name: Build and push Linux Docker image
+        if: ${{ !startsWith(inputs.pool, 'windows-') }}
         uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.working_directory }}
           push: true
-          provenance: ${{ startsWith(inputs.pool, 'windows-') && 'false' || 'mode=max' }}
-          sbom: ${{ !startsWith(inputs.pool, 'windows-') }}
+          provenance: mode=max
+          sbom: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           file: ${{ inputs.working_directory }}/${{ inputs.dockerfile }}
+
+      - name: Build and push Windows Docker image
+        if: ${{ startsWith(inputs.pool, 'windows-') }}
+        shell: pwsh
+        env:
+          DOCKER_BUILDKIT: "0"
+          DOCKERFILE: ${{ inputs.working_directory }}/${{ inputs.dockerfile }}
+          BUILD_CONTEXT: ${{ inputs.working_directory }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          LABELS: ${{ steps.meta.outputs.labels }}
+        run: |
+          $tags = $env:TAGS -split "`r?`n" |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+
+          $labels = $env:LABELS -split "`r?`n" |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+
+          if (-not $tags) {
+            throw "No Docker image tags were generated."
+          }
+
+          $primaryTag = $tags[0]
+
+          $buildArgs = @(
+            "build",
+            "--file", $env:DOCKERFILE,
+            "--tag", $primaryTag
+          )
+
+          foreach ($label in $labels) {
+            $buildArgs += @("--label", $label)
+          }
+
+          $buildArgs += $env:BUILD_CONTEXT
+
+          Write-Host "Building $primaryTag using the legacy Docker builder"
+
+          & docker @buildArgs
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker build failed with exit code $LASTEXITCODE"
+          }
+
+          foreach ($tag in $tags) {
+            if ($tag -ne $primaryTag) {
+              & docker tag $primaryTag $tag
+              if ($LASTEXITCODE -ne 0) {
+                throw "Docker tag failed: $tag"
+              }
+            }
+
+            & docker push $tag
+            if ($LASTEXITCODE -ne 0) {
+              throw "Docker push failed: $tag"
+            }
+          }
 
       - name: Generate SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
