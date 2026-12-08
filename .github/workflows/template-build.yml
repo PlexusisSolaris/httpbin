@@ -69,26 +69,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           file: ${{ inputs.working_directory }}/${{ inputs.dockerfile }}
 
-      - name: Diagnose Windows Docker environment
-        if: ${{ startsWith(inputs.pool, 'windows-') }}
-        shell: pwsh
-        run: |
-          Write-Host "=== Docker CLI ==="
-          Get-Command docker -ErrorAction SilentlyContinue
-          docker --version
-
-          Write-Host "=== Docker daemon ==="
-          docker version
-          docker info
-
-          Write-Host "=== Docker service ==="
-          Get-Service *docker* -ErrorAction SilentlyContinue
-
-          Write-Host "=== Docker named pipe ==="
-          [System.IO.Directory]::GetFiles("\\.\pipe\") |
-            Where-Object { $_ -match "docker" }
-
-
       - name: Build and push Windows Docker image
         if: ${{ startsWith(inputs.pool, 'windows-') }}
         shell: pwsh
@@ -198,6 +178,7 @@ jobs:
           image-ref: '${{ steps.meta.outputs.tags }}'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          skip-files: '**/*.spdx.json,**/*.cdx.json'
 
       - name: Upload Trivy scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
@@ -212,6 +193,7 @@ jobs:
           image-ref: '${{ steps.meta.outputs.tags }}'
           format: 'github'
           output: 'dependency-results.sbom.json'
+          skip-files: '**/*.spdx.json,**/*.cdx.json'
           skip-setup-trivy: 'true'
           github-pat: ${{ secrets.GITHUB_TOKEN }}
 
@@ -238,6 +220,7 @@ jobs:
           image-ref: '${{ steps.meta.outputs.tags }}'
           format: 'table'
           output: 'table-results.txt'
+          skip-files: '**/*.spdx.json,**/*.cdx.json'
           skip-setup-trivy: 'true'
 
       - name: Upload table report as a Github artifact
