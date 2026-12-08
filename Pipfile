@@ -26,5 +26,5 @@ setuptools = ">=84.1.0"
 rope = "*"
 pytest = "*"
 flake8 = "*"
-bandit = "*"
+bandit = {version = "*", extras = ["sarif"]}
 pip-audit = "*"
