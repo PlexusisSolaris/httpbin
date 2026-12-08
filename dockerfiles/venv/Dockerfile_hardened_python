@@ -18,7 +18,7 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/httpbin /app/httpbin
 
 ENV PATH="/app/.venv/bin:${PATH}"
-ENV HOME=/tmp
+ENV HOME="/tmp"
 
 EXPOSE 8080
 

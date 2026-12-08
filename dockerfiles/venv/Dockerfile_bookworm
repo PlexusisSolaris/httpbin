@@ -1,0 +1,30 @@
+FROM python:3.15.2-bookworm AS builder
+
+WORKDIR /app
+
+COPY Pipfile Pipfile.lock ./
+
+RUN pip install --no-cache-dir pipenv \
+    && PIPENV_VENV_IN_PROJECT=1 pipenv install --deploy
+
+COPY httpbin ./httpbin
+
+FROM python:3.15.2-bookworm AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/httpbin /app/httpbin
+
+RUN groupadd --gid 1000 httpbin && \
+    useradd --uid 1000 --gid httpbin --no-create-home --shell /usr/sbin/nologin httpbin && \
+    chown -R httpbin:httpbin /app
+
+USER httpbin
+
+ENV PATH="/app/.venv/bin:${PATH}"
+ENV HOME="/tmp"
+
+EXPOSE 8080
+
+CMD ["gunicorn", "--no-control-socket", "-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]
