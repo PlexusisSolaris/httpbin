@@ -351,6 +351,31 @@ jobs:
       - name: Install Cosign
         uses: sigstore/cosign-installer@v4.1.4
 
+
+      - name: Configure Sigstore with Rekor v2
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Refresh Sigstore TUF metadata
+          cosign initialize
+
+          # Generate signing configuration using Rekor v2
+          cosign signing-config create \
+            --with-default-rekor-v2 \
+            --out signing-config.json
+
+          # Confirm that the configuration selects Rekor API v2
+          jq '.rekorTlogUrls' signing-config.json
+
+          if ! jq -e \
+            '.rekorTlogUrls | any(.majorApiVersion == 2)' \
+            signing-config.json > /dev/null; then
+            echo "ERROR: Rekor v2 is not configured"
+            exit 1
+          fi
+
+
       - name: Verify signing inputs
         shell: bash
         env:
@@ -394,7 +419,7 @@ jobs:
           IMAGE="${IMAGE_TAG}@${IMAGE_DIGEST}"
 
           echo "Signing image: ${IMAGE}"
-          cosign sign --yes "${IMAGE}"
+          cosign sign --yes --signing-config signing-config.json "${IMAGE}"
 
       - name: Attest SBOM with Cosign
         shell: bash
@@ -412,5 +437,6 @@ jobs:
             --yes \
             --predicate artifacts/syft.sbom.spdx.json \
             --type spdxjson \
+            --signing-config signing-config.json \
             "${IMAGE}"
 
