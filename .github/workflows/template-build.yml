@@ -229,15 +229,15 @@ jobs:
         id: syft
         with:
           image: ${{ steps.image-tag.outputs.tag }}
-          artifact-name: syft-sbom-${{ steps.image-name.outputs.value }}.spdx
-          output-file: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          upload-artifact: 'false'
+          output-file: artifacts/syft.sbom.spdx.json
           format: spdx-json
 
       - name: Scan syft SBOM grype SARIF
         id: grype-sbom-scan-sarif
         uses: anchore/scan-action@v7
         with:
-          sbom: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          sbom: artifacts/syft.sbom.spdx.json
           fail-build: 'false'
           output-format: 'sarif'
 
@@ -251,10 +251,10 @@ jobs:
         id: grype-sbom-scan-table
         uses: anchore/scan-action@v7
         with:
-          sbom: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          sbom: artifacts/syft.sbom.spdx.json
           fail-build: 'false'
           output-format: 'table'
-          output-file: artifacts/grype-sbom-${{ steps.image-name.outputs.value }}.table.txt
+          output-file: artifacts/grype.table
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -271,7 +271,7 @@ jobs:
           done
           echo "Signing images: ${images}"
           cosign sign --yes ${images}
-          cosign attest --yes --predicate artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json --type spdxjson ${{ steps.image-tag.outputs.tag }}@${DIGEST}
+          cosign attest --yes --predicate artifacts/syft.sbom.spdx.json --type spdxjson ${{ steps.image-tag.outputs.tag }}@${DIGEST}
 
       - name: Generate trivy SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
