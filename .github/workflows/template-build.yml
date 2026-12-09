@@ -24,7 +24,11 @@ on:
 jobs:
   build-and-push:
     runs-on: ${{ inputs.pool }}
-    name: Build and Push Docker Image
+    name: Build and Push ${{ inputs.image_name }}
+    outputs:
+      image_tag: ${{ steps.image-tag.outputs.tag }}
+      image_digest: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
+      artifact_name: reports-${{ steps.image-name.outputs.value }}
 
     permissions:
       contents: read
@@ -256,30 +260,6 @@ jobs:
           output-format: 'table'
           output-file: artifacts/grype.table
 
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@v4.1.4
-
-      - name: Sign container image using Cosign
-        shell: bash
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
-          DIGEST: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
-        run: |
-          images=""
-          for tag in ${TAGS}; do
-            images+="${tag}@${DIGEST} "
-          done
-          echo "Signing images: ${images}"
-          cosign sign --yes ${images}
-
-      - name: Attest SBOM with Cosign
-        shell: bash
-        env:
-          DIGEST: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
-        run: |
-          echo "Attesting SBOM for image: ${{ steps.image-tag.outputs.tag }}@${DIGEST}"
-          cosign attest --yes --predicate artifacts/syft.sbom.spdx.json --type spdxjson ${{ steps.image-tag.outputs.tag }}@${DIGEST}
-
       - name: Generate trivy SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -340,3 +320,97 @@ jobs:
           name: reports-${{ steps.image-name.outputs.value }}
           path: '${{ github.workspace }}/artifacts'
           if-no-files-found: warn
+
+
+  sign-and-attest:
+    name: Sign and Attest ${{ inputs.image_name }}
+    runs-on: ubuntu-latest
+    needs: build-and-push
+
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build-and-push.outputs.artifact_name }}
+          path: artifacts
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Verify signing inputs
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+        run: |
+          set -euo pipefail
+
+          echo "Cosign version:"
+          cosign version
+
+          echo "Image: ${IMAGE_TAG}"
+          echo "Digest: ${IMAGE_DIGEST}"
+
+          if [[ -z "${IMAGE_TAG}" ]]; then
+            echo "Image tag is empty"
+            exit 1
+          fi
+
+          if [[ ! "${IMAGE_DIGEST}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Invalid image digest: ${IMAGE_DIGEST}"
+            exit 1
+          fi
+
+          if [[ ! -s artifacts/syft.sbom.spdx.json ]]; then
+            echo "Syft SBOM is missing or empty"
+            exit 1
+          fi
+
+          echo "SBOM size:"
+          du -h artifacts/syft.sbom.spdx.json
+
+      - name: Sign container image using Cosign
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE="${IMAGE_TAG}@${IMAGE_DIGEST}"
+
+          echo "Signing image: ${IMAGE}"
+          cosign sign --yes "${IMAGE}"
+
+      - name: Attest SBOM with Cosign
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE="${IMAGE_TAG}@${IMAGE_DIGEST}"
+
+          echo "Attesting SBOM for image: ${IMAGE}"
+
+          cosign attest \
+            --yes \
+            --predicate artifacts/syft.sbom.spdx.json \
+            --type spdxjson \
+            "${IMAGE}"
+
