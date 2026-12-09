@@ -257,9 +257,9 @@ jobs:
           output-file: artifacts/grype.table
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4.0.0
+        uses: sigstore/cosign-installer@v4.1.4
 
-      - name: Sign container image
+      - name: Sign container image using Cosign
         shell: bash
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
