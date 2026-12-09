@@ -59,6 +59,7 @@ jobs:
 
       - name: Build and push Linux Docker image
         if: ${{ !startsWith(inputs.pool, 'windows-') }}
+        id: push-linux
         uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.working_directory }}
@@ -70,6 +71,7 @@ jobs:
           file: ${{ inputs.working_directory }}/${{ inputs.dockerfile }}
 
       - name: Build and push Windows Docker image
+        id: push-windows
         if: ${{ startsWith(inputs.pool, 'windows-') }}
         shell: pwsh
         env:
@@ -153,7 +155,9 @@ jobs:
             throw "Docker build failed with exit code $LASTEXITCODE"
           }
 
-          # Push all generated tags.
+          # Push all generated tags and capture the registry digest.
+          $digest = $null
+
           foreach ($tag in $tags) {
             if ($tag -ne $primaryTag) {
               & docker --context $dockerContext tag $primaryTag $tag
@@ -163,15 +167,63 @@ jobs:
               }
             }
 
-            & docker --context $dockerContext push $tag
+            Write-Host "Pushing image: $tag"
 
-            if ($LASTEXITCODE -ne 0) {
+            $pushOutput = & docker --context $dockerContext push $tag 2>&1
+            $pushExitCode = $LASTEXITCODE
+
+            foreach ($line in $pushOutput) {
+              Write-Host $line
+
+              if ($line -match 'digest:\s*(sha256:[0-9a-f]{64})') {
+                $pushedDigest = $Matches[1]
+                Write-Host "Extracted digest: $pushedDigest"
+
+                if ($digest -and $digest -ne $pushedDigest) {
+                  throw "Digest mismatch between tags. Expected $digest, got $pushedDigest"
+                }
+
+                $digest = $pushedDigest
+              }
+            }
+
+            if ($pushExitCode -ne 0) {
               throw "Docker push failed: $tag"
             }
           }
 
+          if (-not $digest) {
+            throw "Could not extract image digest from docker push output."
+          }
 
-      - name: Generate SARIF for GitHub
+          Write-Host "Image digest: $digest"
+
+          # Expose digest as a GitHub Actions step output.
+          "digest=$digest" >> $env:GITHUB_OUTPUT
+
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ inputs.registry }}/${{ inputs.image_name }}
+          subject-digest: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
+          push-to-registry: true
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4
+
+      - name: Sign container image with Cosign
+        shell: bash
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
+        run: |
+          images=""
+          for tag in ${TAGS}; do
+            images+="${tag}@${DIGEST} "
+          done
+          cosign sign --yes ${images}
+
+      - name: Generate trivy SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'image'
@@ -180,13 +232,13 @@ jobs:
           output: 'trivy-results.sarif'
           skip-files: '**/*.spdx.json,**/*.cdx.json'
 
-      - name: Upload Trivy scan results to GitHub Security tab
+      - name: Upload Trivy SARIF results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: 'trivy-results.sarif'
           category: 'Security Scan ${{ inputs.image_name }}'
 
-      - name: Generate SBOM for GitHub
+      - name: Generate trivy SBOM for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'image'
@@ -206,7 +258,7 @@ jobs:
           SAFE_NAME="${IMAGE_NAME//\//-}"
           echo "value=${SAFE_NAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload trivy report as a Github artifact
+      - name: Upload trivy SBOM report as a Github artifact
         uses: actions/upload-artifact@v4
         with:
           name: trivy-sbom-report-${{ steps.image-name.outputs.value }}
@@ -223,7 +275,7 @@ jobs:
           skip-files: '**/*.spdx.json,**/*.cdx.json'
           skip-setup-trivy: 'true'
 
-      - name: Upload table report as a Github artifact
+      - name: Upload trivy TABLE report as a Github artifact
         uses: actions/upload-artifact@v4
         with:
           name: trivy-table-report-${{ steps.image-name.outputs.value }}
