@@ -245,7 +245,7 @@ jobs:
       - name: Upload Grype SARIF results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: ${{ steps.grype-sbom-scan-sarif.outputs.sarif-file }}
+          sarif_file: ${{ steps.grype-sbom-scan-sarif.outputs.sarif }}
           category: 'Security Scan Grype ${{ inputs.image_name }}'
 
       - name: Scan syft SBOM grype TABLE
