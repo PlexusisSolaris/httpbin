@@ -220,25 +220,24 @@ jobs:
           SAFE_NAME="${IMAGE_NAME//\//-}"
           echo "value=${SAFE_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Create directory for artifacts
+        shell: bash
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/artifacts"
+
       - uses: anchore/sbom-action@v0.24.4
+        id: syft
         with:
           image: ${{ steps.image-tag.outputs.tag }}
           artifact-name: syft-sbom-${{ steps.image-name.outputs.value }}.spdx
-          output-file: syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          output-file: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
           format: spdx-json
-
-      - name: Upload syft SBOM report as a Github artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: syft-sbom-report-${{ steps.image-name.outputs.value }}
-          path: '${{ github.workspace }}/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json'
-          if-no-files-found: warn
 
       - name: Scan syft SBOM grype SARIF
         id: grype-sbom-scan-sarif
         uses: anchore/scan-action@v7
         with:
-          sbom: syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          sbom: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
           fail-build: 'false'
           output-format: 'sarif'
 
@@ -252,25 +251,10 @@ jobs:
         id: grype-sbom-scan-table
         uses: anchore/scan-action@v7
         with:
-          sbom: syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          sbom: artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
           fail-build: 'false'
           output-format: 'table'
-          output-file: grype-sbom-${{ steps.image-name.outputs.value }}.table.txt
-
-      - name: Upload grype TABLE SBOM report as a Github artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: grype-sbom-report-${{ steps.image-name.outputs.value }}
-          path: '${{ github.workspace }}/grype-sbom-${{ steps.image-name.outputs.value }}.table.txt'
-          if-no-files-found: warn
-
-      - name: Generate artifact attestation
-        uses: actions/attest@v4
-        with:
-          subject-name: ${{ inputs.registry }}/${{ inputs.image_name }}
-          subject-digest: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
-          push-to-registry: true
-          sbom-path: syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json
+          output-file: artifacts/grype-sbom-${{ steps.image-name.outputs.value }}.table.txt
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -287,7 +271,7 @@ jobs:
           done
           echo "Signing images: ${images}"
           cosign sign --yes ${images}
-          cosign attest --yes --predicate syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json --type spdxjson ${{ steps.image-tag.outputs.tag }}@${DIGEST}
+          cosign attest --yes --predicate artifacts/syft-sbom-${{ steps.image-name.outputs.value }}.spdx.json --type spdxjson ${{ steps.image-tag.outputs.tag }}@${DIGEST}
 
       - name: Generate trivy SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
@@ -315,12 +299,23 @@ jobs:
           skip-setup-trivy: 'true'
           github-pat: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload trivy SBOM report as a Github artifact
-        uses: actions/upload-artifact@v4
+      - name: Generate trivy SBOM SPDX JSON for attestation
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          name: trivy-sbom-report-${{ steps.image-name.outputs.value }}
-          path: '${{ github.workspace }}/dependency-results.sbom.json'
-          if-no-files-found: warn
+          scan-type: 'image'
+          image-ref: '${{ steps.meta.outputs.tags }}'
+          format: 'spdx-json'
+          output: 'artifacts/trivy.sbom.spdx.json'
+          skip-files: '**/*.spdx.json,**/*.cdx.json'
+          skip-setup-trivy: 'true'
+
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ inputs.registry }}/${{ inputs.image_name }}
+          subject-digest: ${{ startsWith(inputs.pool, 'windows-') && steps.push-windows.outputs.digest || steps.push-linux.outputs.digest }}
+          push-to-registry: true
+          sbom-path: '${{ github.workspace }}/artifacts/trivy.sbom.spdx.json' # 16MB limit
 
       - name: Generate TABLE for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
@@ -328,13 +323,13 @@ jobs:
           scan-type: 'image'
           image-ref: '${{ steps.meta.outputs.tags }}'
           format: 'table'
-          output: 'table-results.txt'
+          output: 'artifacts/trivy.table'
           skip-files: '**/*.spdx.json,**/*.cdx.json'
           skip-setup-trivy: 'true'
 
-      - name: Upload trivy TABLE report as a Github artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-table-report-${{ steps.image-name.outputs.value }}
-          path: '${{ github.workspace }}/table-results.txt'
+          name: reports-${{ steps.image-name.outputs.value }}
+          path: '${{ github.workspace }}/artifacts'
           if-no-files-found: warn
