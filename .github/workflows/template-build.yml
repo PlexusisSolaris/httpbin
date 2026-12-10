@@ -326,7 +326,6 @@ jobs:
           echo "${IMAGE_TAG}@${DIGEST}" > artifacts/image-full-tag.txt
           echo "${IMAGE_TAG}" > artifacts/image-tag.txt
           echo "${DIGEST}" > artifacts/image-digest.txt
-          tree artifacts
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
