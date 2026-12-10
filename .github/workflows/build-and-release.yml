@@ -1,0 +1,230 @@
+
+name: CI-build-and-release
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+  security-events: write
+  artifact-metadata: write
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    name: Lint and Test
+
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python environment
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15.2"
+
+      - name: Setup pipenv
+        run: pip install pipenv
+
+      - name: Install dependencies
+        run: pipenv install --dev
+
+      - name: Lint code
+        run: pipenv run flake8 ./httpbin
+        continue-on-error: true
+
+      - name: Run tests
+        run: pipenv run pytest test_httpbin.py
+        continue-on-error: true
+
+      - name: Run Bandit security scan
+        continue-on-error: true
+        run: |
+          pipenv run bandit -r ./httpbin \
+            -f sarif \
+            -o bandit-results.sarif \
+            --exit-zero
+
+      - name: Upload Bandit results to Code Scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ github.workspace }}/bandit-results.sarif
+          category: bandit-httpbin
+
+      - name: Upload Bandit report as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-results
+          path: ${{ github.workspace }}/bandit-results.sarif
+          if-no-files-found: warn
+
+      - name: Run pip-audit security scan
+        run: pipenv run pip-audit
+        continue-on-error: true
+
+      - name: Secret Scanning
+        uses: trufflesecurity/trufflehog@v3.100.1
+        with:
+          head: ${{ github.ref_name }}
+          extra_args: --results=verified,unknown
+
+  # ---------------------------------------------------------------------------
+  # System-installed dependencies
+  # ---------------------------------------------------------------------------
+
+  call-build-workflow-system-alpine:
+    needs: lint-and-test
+    name: Build and release - System Alpine
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-alpine"
+      dockerfile: dockerfiles/system/Dockerfile_alpine
+
+  call-build-workflow-system-bookworm:
+    needs: lint-and-test
+    name: Build and release - System Bookworm
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-bookworm"
+      dockerfile: dockerfiles/system/Dockerfile_bookworm
+
+  call-build-workflow-system-bookworm-slim:
+    needs: lint-and-test
+    name: Build and release - System Bookworm Slim
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-bookworm-slim"
+      dockerfile: dockerfiles/system/Dockerfile_bookworm_slim
+
+  call-build-workflow-system-distroless:
+    needs: lint-and-test
+    name: Build and release - System Distroless
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-distroless"
+      dockerfile: dockerfiles/system/Dockerfile_distroless
+
+  call-build-workflow-system-hardened-alpine:
+    needs: lint-and-test
+    name: Build and release - System Hardened Alpine
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-hardened-alpine"
+      dockerfile: dockerfiles/system/Dockerfile_hardened_alpine
+
+  call-build-workflow-system-hardened-python:
+    needs: lint-and-test
+    name: Build and release - System Hardened Python
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-hardened-python"
+      dockerfile: dockerfiles/system/Dockerfile_hardened_python
+
+  call-build-workflow-system-trixie:
+    needs: lint-and-test
+    name: Build and release - System Trixie
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-trixie"
+      dockerfile: dockerfiles/system/Dockerfile_trixie
+
+  call-build-workflow-system-trixie-slim:
+    needs: lint-and-test
+    name: Build and release - System Trixie Slim
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-trixie-slim"
+      dockerfile: dockerfiles/system/Dockerfile_trixie_slim
+
+  call-build-workflow-system-windows:
+    needs: lint-and-test
+    name: Build and release - System Windows
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-system-windows"
+      dockerfile: dockerfiles/system/Dockerfile_windows
+      pool: windows-latest
+
+  # ---------------------------------------------------------------------------
+  # Virtual environment dependencies
+  # ---------------------------------------------------------------------------
+
+  call-build-workflow-venv-alpine:
+    needs: lint-and-test
+    name: Build and release - Venv Alpine
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-alpine"
+      dockerfile: dockerfiles/venv/Dockerfile_alpine
+
+  call-build-workflow-venv-bookworm:
+    needs: lint-and-test
+    name: Build and release - Venv Bookworm
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-bookworm"
+      dockerfile: dockerfiles/venv/Dockerfile_bookworm
+
+  call-build-workflow-venv-bookworm-slim:
+    needs: lint-and-test
+    name: Build and release - Venv Bookworm Slim
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-bookworm-slim"
+      dockerfile: dockerfiles/venv/Dockerfile_bookworm_slim
+
+  call-build-workflow-venv-distroless:
+    needs: lint-and-test
+    name: Build and release - Venv Distroless
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-distroless"
+      dockerfile: dockerfiles/venv/Dockerfile_distroless
+
+  call-build-workflow-venv-hardened-alpine:
+    needs: lint-and-test
+    name: Build and release - Venv Hardened Alpine
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-hardened-alpine"
+      dockerfile: dockerfiles/venv/Dockerfile_hardened_alpine
+
+  call-build-workflow-venv-hardened-python:
+    needs: lint-and-test
+    name: Build and release - Venv Hardened Python
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-hardened-python"
+      dockerfile: dockerfiles/venv/Dockerfile_hardened_python
+
+  call-build-workflow-venv-trixie:
+    needs: lint-and-test
+    name: Build and release - Venv Trixie
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-trixie"
+      dockerfile: dockerfiles/venv/Dockerfile_trixie
+
+  call-build-workflow-venv-trixie-slim:
+    needs: lint-and-test
+    name: Build and release - Venv Trixie Slim
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-trixie-slim"
+      dockerfile: dockerfiles/venv/Dockerfile_trixie_slim
+
+  call-build-workflow-venv-windows:
+    needs: lint-and-test
+    name: Build and release - Venv Windows
+    uses: ./.github/workflows/template-build.yml
+    with:
+      image_name: "${{ github.repository }}-venv-windows"
+      dockerfile: dockerfiles/venv/Dockerfile_windows
+      pool: windows-latest

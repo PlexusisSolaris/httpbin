@@ -1,0 +1,26 @@
+
+FROM python:3.13-slim-trixie AS builder
+
+WORKDIR /app
+
+COPY Pipfile Pipfile.lock ./
+
+RUN pip install --no-cache-dir pipenv \
+    && pipenv requirements > requirements.txt \
+    && pip install --no-cache-dir --target=/deps -r requirements.txt
+
+COPY httpbin ./httpbin
+
+FROM gcr.io/distroless/python3-debian13:nonroot
+
+WORKDIR /app
+
+COPY --from=builder /deps /deps
+COPY --from=builder /app/httpbin /app/httpbin
+
+ENV PYTHONPATH="/deps:/app"
+ENV HOME="/tmp"
+
+EXPOSE 8080
+
+CMD ["-m", "gunicorn", "--no-control-socket", "-b", "0.0.0.0:8080", "-k", "gevent", "httpbin:app"]

@@ -1,0 +1,36 @@
+
+# Build stage
+FROM python:3.15.2-windowsservercore-ltsc2025 AS builder
+
+WORKDIR C:/app
+
+COPY Pipfile Pipfile.lock ./
+
+ENV PIPENV_VENV_IN_PROJECT=1
+
+RUN python -m pip install --no-cache-dir pipenv; \
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; \
+    pipenv install --deploy; \
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Runtime stage
+FROM python:3.15.2-windowsservercore-ltsc2025
+
+WORKDIR C:/app
+
+# Copy installed Python packages
+COPY --from=builder C:/app/.venv C:/app/.venv
+
+# Copy application
+COPY httpbin C:/app/httpbin
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH="C:/app"
+ENV PATH="C:/app/.venv/Scripts;${PATH}"
+
+USER ContainerUser
+
+EXPOSE 8080
+
+CMD ["C:\\app\\.venv\\Scripts\\waitress-serve.exe", "--host=0.0.0.0", "--port=8080", "httpbin:app"]

@@ -1,6 +1,131 @@
-version: '2'
+
 services:
-    httpbin:
-      build: '.'
-      ports:
-        - '80:80'
+  # System-installed dependencies
+  system-alpine:
+    image: httpbin:system-alpine
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_alpine
+    ports:
+      - "8081:8080"
+
+  system-bookworm:
+    image: httpbin:system-bookworm
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_bookworm
+    ports:
+      - "8082:8080"
+
+  system-bookworm-slim:
+    image: httpbin:system-bookworm-slim
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_bookworm_slim
+    ports:
+      - "8083:8080"
+
+  system-distroless:
+    image: httpbin:system-distroless
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_distroless
+    ports:
+      - "8084:8080"
+
+  system-hardened-alpine:
+    image: httpbin:system-hardened-alpine
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_hardened_alpine
+    ports:
+      - "8085:8080"
+
+  system-hardened-python:
+    image: httpbin:system-hardened-python
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_hardened_python
+    ports:
+      - "8086:8080"
+
+  system-trixie:
+    image: httpbin:system-trixie
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_trixie
+    ports:
+      - "8088:8080"
+
+  system-trixie-slim:
+    image: httpbin:system-trixie-slim
+    build:
+      context: .
+      dockerfile: dockerfiles/system/Dockerfile_trixie_slim
+    ports:
+      - "8089:8080"
+
+  # Virtual environment dependencies
+  venv-alpine:
+    image: httpbin:venv-alpine
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_alpine
+    ports:
+      - "8090:8080"
+
+  venv-bookworm:
+    image: httpbin:venv-bookworm
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_bookworm
+    ports:
+      - "8091:8080"
+
+  venv-bookworm-slim:
+    image: httpbin:venv-bookworm-slim
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_bookworm_slim
+    ports:
+      - "8092:8080"
+
+  venv-distroless:
+    image: httpbin:venv-distroless
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_distroless
+    ports:
+      - "8093:8080"
+
+  venv-hardened-alpine:
+    image: httpbin:venv-hardened-alpine
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_hardened_alpine
+    ports:
+      - "8094:8080"
+
+  venv-hardened-python:
+    image: httpbin:venv-hardened-python
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_hardened_python
+    ports:
+      - "8095:8080"
+
+  venv-trixie:
+    image: httpbin:venv-trixie
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_trixie
+    ports:
+      - "8097:8080"
+
+  venv-trixie-slim:
+    image: httpbin:venv-trixie-slim
+    build:
+      context: .
+      dockerfile: dockerfiles/venv/Dockerfile_trixie_slim
+    ports:
+      - "8098:8080"
