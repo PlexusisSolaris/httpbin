@@ -20,7 +20,8 @@ echo "jq jq-1.8.1"
 
 REPO="PlexusisSolaris/httpbin"
 WORKFLOW_PATH=".github/workflows/template-build.yml"
-BRANCH_REF="refs/heads/docker-testing"
+BRANCH_REF="refs/heads/master"
+WORKFLOW_NAME="CI-build-and-release"
 
 CERT_IDENTITY="https://github.com/$REPO/$WORKFLOW_PATH@$BRANCH_REF"
 CERT_OIDC_ISSUER="https://token.actions.githubusercontent.com"
@@ -28,7 +29,7 @@ PREDICATE_TYPE="https://spdx.dev/Document/v2.3"
 
 gh repo set-default $REPO
 
-RUN_ID=$(gh run list --json databaseId -q .[0].databaseId) # change 0 to some other index to get different run or hardcode run id
+RUN_ID=$(gh run list -w $WORKFLOW_NAME --json databaseId -q .[0].databaseId) # change 0 to some other index to get different run or hardcode run id
 
 echo "Run ID: $RUN_ID"
 
