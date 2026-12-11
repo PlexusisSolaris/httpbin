@@ -18,13 +18,13 @@ COPY --from=builder /deps /deps
 COPY --from=builder /app/httpbin /app/httpbin
 
 RUN groupadd --gid 1000 httpbin && \
-    useradd --uid 1000 --gid httpbin --no-create-home --shell /usr/sbin/nologin httpbin && \
-    chown -R httpbin:httpbin /app
+    useradd --uid 1000 --gid httpbin --no-create-home --shell /usr/sbin/nologin httpbin
 
 USER httpbin
 
 ENV PYTHONPATH="/deps:/app"
 ENV HOME="/tmp"
+ENV PYTHONDONTWRITEBYTECODE=1
 
 EXPOSE 8080
 

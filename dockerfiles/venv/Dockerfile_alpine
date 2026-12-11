@@ -17,13 +17,13 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/httpbin /app/httpbin
 
 RUN addgroup -g 1000 -S httpbin && \
-    adduser -u 1000 -S -G httpbin -H -s /sbin/nologin httpbin && \
-    chown -R httpbin:httpbin /app
+    adduser -u 1000 -S -G httpbin -H -s /sbin/nologin httpbin
 
 USER httpbin
 
 ENV PATH="/app/.venv/bin:${PATH}"
 ENV HOME="/tmp"
+ENV PYTHONDONTWRITEBYTECODE=1
 
 EXPOSE 8080
 

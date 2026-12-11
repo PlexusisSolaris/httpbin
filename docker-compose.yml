@@ -3,6 +3,9 @@ services:
   # System-installed dependencies
   system-alpine:
     image: httpbin:system-alpine
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_alpine
@@ -11,6 +14,9 @@ services:
 
   system-bookworm:
     image: httpbin:system-bookworm
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_bookworm
@@ -19,6 +25,9 @@ services:
 
   system-bookworm-slim:
     image: httpbin:system-bookworm-slim
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_bookworm_slim
@@ -27,6 +36,9 @@ services:
 
   system-distroless:
     image: httpbin:system-distroless
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_distroless
@@ -35,6 +47,9 @@ services:
 
   system-hardened-alpine:
     image: httpbin:system-hardened-alpine
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_hardened_alpine
@@ -43,6 +58,9 @@ services:
 
   system-hardened-python:
     image: httpbin:system-hardened-python
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_hardened_python
@@ -51,81 +69,111 @@ services:
 
   system-trixie:
     image: httpbin:system-trixie
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_trixie
     ports:
-      - "8088:8080"
+      - "8087:8080"
 
   system-trixie-slim:
     image: httpbin:system-trixie-slim
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/system/Dockerfile_trixie_slim
     ports:
-      - "8089:8080"
+      - "8088:8080"
 
   # Virtual environment dependencies
   venv-alpine:
     image: httpbin:venv-alpine
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_alpine
     ports:
-      - "8090:8080"
+      - "8089:8080"
 
   venv-bookworm:
     image: httpbin:venv-bookworm
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_bookworm
     ports:
-      - "8091:8080"
+      - "8090:8080"
 
   venv-bookworm-slim:
     image: httpbin:venv-bookworm-slim
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_bookworm_slim
     ports:
-      - "8092:8080"
+      - "8091:8080"
 
   venv-distroless:
     image: httpbin:venv-distroless
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_distroless
     ports:
-      - "8093:8080"
+      - "8092:8080"
 
   venv-hardened-alpine:
     image: httpbin:venv-hardened-alpine
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_hardened_alpine
     ports:
-      - "8094:8080"
+      - "8093:8080"
 
   venv-hardened-python:
     image: httpbin:venv-hardened-python
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_hardened_python
     ports:
-      - "8095:8080"
+      - "8094:8080"
 
   venv-trixie:
     image: httpbin:venv-trixie
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_trixie
     ports:
-      - "8097:8080"
+      - "8095:8080"
 
   venv-trixie-slim:
     image: httpbin:venv-trixie-slim
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     build:
       context: .
       dockerfile: dockerfiles/venv/Dockerfile_trixie_slim
     ports:
-      - "8098:8080"
+      - "8096:8080"

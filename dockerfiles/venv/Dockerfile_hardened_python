@@ -19,6 +19,7 @@ COPY --from=builder /app/httpbin /app/httpbin
 
 ENV PATH="/app/.venv/bin:${PATH}"
 ENV HOME="/tmp"
+ENV PYTHONDONTWRITEBYTECODE=1
 
 EXPOSE 8080
 
