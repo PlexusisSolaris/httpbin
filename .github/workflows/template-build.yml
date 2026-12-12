@@ -260,6 +260,11 @@ jobs:
           output-format: 'table'
           output-file: artifacts/grype.table
 
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: v0.77.0
+
       - name: Generate trivy SARIF for GitHub
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -267,6 +272,7 @@ jobs:
           image-ref: '${{ steps.meta.outputs.tags }}'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          skip-setup-trivy: 'true'
           skip-files: '**/*.spdx.json,**/*.cdx.json'
 
       - name: Upload Trivy SARIF results to GitHub Security tab
