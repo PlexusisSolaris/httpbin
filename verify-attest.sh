@@ -35,7 +35,10 @@ echo "Run ID: $RUN_ID"
 
 gh run download $RUN_ID --dir artifacts/$RUN_ID --pattern "reports*"
 
-for dir in artifacts/$RUN_ID/*; do
+
+verify_image() {
+    local dir="$1"
+
     FULL_TAG=$(cat "$dir/image-full-tag.txt")
     TAG=$(cat "$dir/image-tag.txt")
     IMAGE_NAME="${TAG%%:*}"
@@ -44,14 +47,81 @@ for dir in artifacts/$RUN_ID/*; do
     echo "--------------------------------"
     echo "Verifying image cosign: $FULL_TAG"
     echo "--------------------------------"
-    cosign verify --certificate-identity $CERT_IDENTITY --certificate-oidc-issuer $CERT_OIDC_ISSUER $FULL_TAG
-    cosign verify-attestation --type spdx --certificate-oidc-issuer $CERT_OIDC_ISSUER --certificate-identity $CERT_IDENTITY $FULL_TAG 2>/dev/null | sed -n '/^{/,$p' | jq -r '.payload' | base64 -d  | jq -r .predicate > "$dir/verification-result-sbom-syft.json"
-    diff <(jq -S . "$dir/syft.sbom.spdx.json") <(jq -S . "$dir/verification-result-sbom-syft.json") && echo "Verification result matches SBOM syft" || echo "Verification result does not match SBOM syft"
+
+    cosign verify \
+        --certificate-identity "$CERT_IDENTITY" \
+        --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+        "$FULL_TAG" || return 1
+
+    cosign verify-attestation \
+        --type spdx \
+        --certificate-oidc-issuer "$CERT_OIDC_ISSUER" \
+        --certificate-identity "$CERT_IDENTITY" \
+        "$FULL_TAG" 2>/dev/null |
+        sed -n '/^{/,$p' |
+        jq -r '.payload' |
+        base64 -d |
+        jq -r .predicate > "$dir/verification-result-sbom-syft.json" || return 1
+
+    if diff -q <(jq -S . "$dir/syft.sbom.spdx.json") \
+               <(jq -S . "$dir/verification-result-sbom-syft.json"); then
+        echo "Verification result matches SBOM syft"
+    else
+        echo "Verification result does not match SBOM syft"
+        return 1
+    fi
+
     echo "--------------------------------"
     echo "Verifying image gh: $IMAGE_NAME@$DIGEST"
     echo "--------------------------------"
-    gh attestation verify "oci://$IMAGE_NAME@$DIGEST" --predicate-type $PREDICATE_TYPE -R $REPO
-    gh attestation verify "oci://$IMAGE_NAME@$DIGEST" --predicate-type $PREDICATE_TYPE -R $REPO --format json -q '.[].verificationResult.statement.predicate' > "$dir/verification-result-trivy.json"
-    diff <(jq -S . "$dir/trivy.sbom.spdx.json") <(jq -S . "$dir/verification-result-trivy.json") && echo "Verification result matches SBOM trivy" || echo "Verification result does not match SBOM trivy"
+
+    gh attestation verify \
+        "oci://$IMAGE_NAME@$DIGEST" \
+        --predicate-type "$PREDICATE_TYPE" \
+        -R "$REPO" || return 1
+
+    gh attestation verify \
+        "oci://$IMAGE_NAME@$DIGEST" \
+        --predicate-type "$PREDICATE_TYPE" \
+        -R "$REPO" \
+        --format json \
+        -q '.[].verificationResult.statement.predicate' \
+        > "$dir/verification-result-trivy.json" || return 1
+
+    if diff -q <(jq -S . "$dir/trivy.sbom.spdx.json") \
+               <(jq -S . "$dir/verification-result-trivy.json"); then
+        echo "Verification result matches SBOM trivy"
+    else
+        echo "Verification result does not match SBOM trivy"
+        return 1
+    fi
+
     echo "--------------------------------"
+}
+
+# Run all verifications in parallel
+pids=()
+
+for dir in artifacts/"$RUN_ID"/*; do
+    [[ -d "$dir" ]] || continue
+
+    verify_image "$dir" &
+    pids+=("$!")
 done
+
+# Wait for all processes and collect failures
+failed=0
+
+for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+        failed=1
+    fi
+done
+
+if (( failed )); then
+    echo "One or more image verifications failed."
+    exit 1
+fi
+
+echo "All image verifications passed."
+
